@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse — Local AI Task &amp; Reminder App</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --card-hover: #26334a;
+      --border: #2b384e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    #root { height: 100%; display: flex; flex-direction: column; }
+
+    /* Header */
+    header {
+      background: rgba(17, 24, 39, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid; place-items: center; font-weight: 700; font-size: 1rem;
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; }
+    .brand small { display: block; font-size: 0.74rem; color: var(--muted); }
+    .header-meta { display: flex; align-items: center; gap: 10px; }
+    .pill {
+      font-size: 0.75rem; font-weight: 500;
+      padding: 5px 11px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      color: #93c5fd;
+    }
+    .pill.clock { color: #e2e8f0; }
+
+    /* Toast notifications */
+    .toast-bar {
+      background: linear-gradient(90deg, #b45309, #d97706);
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+    .toast-bar button {
+      background: rgba(255,255,255,0.2); color: #fff; border: none;
+      padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    }
+
+    /* Main split layout */
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Left Panel: Reminder & Task Manager */
+    .hub {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .hub-top {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat .num { font-size: 1.25rem; font-weight: 700; color: #fff; }
+    .stat .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .tab {
+      flex: 1; padding: 7px; border: none; border-radius: 7px;
+      background: transparent; color: var(--muted);
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--card); color: #fff; }
+    .filters { display: flex; gap: 6px; }
+    .filter-btn {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.75rem;
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer;
+    }
+    .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .hub-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .item-card:hover { background: var(--card-hover); border-color: #3b4c68; }
+    .item-card.done { opacity: 0.62; }
+    .check-btn {
+      width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0;
+      border-radius: 50%; border: 2px solid #64748b;
+      background: transparent; cursor: pointer;
+      display: grid; place-items: center; color: #fff; font-size: 0.72rem;
+    }
+    .check-btn.checked { background: var(--green); border-color: var(--green); }
+    .item-body { flex: 1; min-width: 0; }
+    .item-title { font-size: 0.92rem; font-weight: 500; word-break: break-word; }
+    .item-card.done .item-title { text-decoration: line-through; color: var(--muted); }
+    .item-meta {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-top: 5px; font-size: 0.76rem; color: var(--muted);
+    }
+    .time-badge {
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+    .del-btn {
+      background: transparent; border: none; color: #64748b;
+      cursor: pointer; font-size: 0.95rem; padding: 2px 6px; border-radius: 6px;
+    }
+    .del-btn:hover { color: var(--red); background: rgba(239, 68, 68, 0.12); }
+    .empty-state {
+      text-align: center; color: var(--muted); padding: 36px 16px;
+      font-size: 0.88rem; line-height: 1.5;
+    }
+
+    /* Right Panel: AI Chat Assistant */
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      font-size: 0.93rem;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    details.trace { margin-top: 8px; font-size: 0.78rem; color: var(--muted); }
+    details.trace summary { cursor: pointer; color: #60a5fa; user-select: none; }
+    details.trace pre {
+      margin-top: 6px; background: #070c17; padding: 10px;
+      border-radius: 8px; overflow-x: auto; color: #cbd5e1; font-size: 0.74rem;
+    }
+    .quick-prompts {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      padding: 0 24px 12px;
+    }
+    .quick-btn {
+      background: var(--surface); color: #cbd5e1;
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 12px; font-size: 0.78rem; cursor: pointer;
+    }
+    .quick-btn:hover { background: var(--card); color: #fff; }
+    .input-bar {
+      display: flex; gap: 10px;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .input-bar input {
+      flex: 1; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 15px; font-size: 0.94rem; outline: none;
+    }
+    .input-bar input:focus { border-color: var(--accent); }
+    .input-bar button {
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 10px; padding: 11px 20px; font-weight: 600; cursor: pointer;
+    }
+    .input-bar button:hover:not(:disabled) { background: var(--accent-hover); }
+    .input-bar button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .mic-btn {
+      background: var(--card) !important;
+      border: 1px solid var(--border) !important;
+      padding: 10px 14px !important;
+      font-size: 1.05rem;
+      display: grid; place-items: center;
+    }
+    .mic-btn.recording {
+      background: var(--red) !important;
+      border-color: var(--red) !important;
+      animation: pulse 1.2s infinite;
+    }
+    .voice-hint {
+      padding: 6px 24px 0;
+      font-size: 0.78rem;
+      color: #93c5fd;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const QUICK_PROMPTS = [
+      "Remind me to review the PR at 4 PM",
+      "Remind me to join standup tomorrow at 10 AM",
+      "Add task Finish project documentation",
+      "List my tasks and reminders"
+    ];
+
+    function formatRemindAt(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString("en-US", {
+        month: "short", day: "numeric",
+        hour: "numeric", minute: "2-digit", hour12: true
+      });
+    }
+
+    function App() {
+      const [mode, setMode] = useState("Connecting...");
+      const [timezone, setTimezone] = useState("Asia/Dhaka");
+      const [clock, setClock] = useState("");
+      const [tasks, setTasks] = useState([]);
+      const [reminders, setReminders] = useState([]);
+      const [tab, setTab] = useState("reminders");
+      const [filter, setFilter] = useState("all");
+      const [toasts, setToasts] = useState([]);
+      const [messages, setMessages] = useState([
+        {
+          role: "assistant",
+          text: "Hi! Tell me what to remind you about or add to your task list — e.g. \"Remind me to call Alex at 5 PM\" or \"Add task Buy groceries\"."
+        }
+      ]);
+      const [input, setInput] = useState("");
+      const [loading, setLoading] = useState(false);
+      const [recording, setRecording] = useState(false);
+      const [voiceHint, setVoiceHint] = useState("");
+      const endRef = useRef(null);
+
+      function syncState(data) {
+        if (data.mode) setMode(data.mode);
+        if (data.timezone) setTimezone(data.timezone);
+        if (data.tasks) setTasks(data.tasks);
+        if (data.reminders) setReminders(data.reminders);
+        if (data.notifications && data.notifications.length > 0) {
+          setToasts((prev) => [...prev, ...data.notifications]);
+        }
+      }
+
+      async function fetchState() {
+        try {
+          const res = await fetch("/api/state");
+          syncState(await res.json());
+        } catch {
+          setMode("Offline");
+        }
+      }
+
+      useEffect(() => {
+        fetchState();
+        const poll = setInterval(fetchState, 10000);
+        const tick = setInterval(() => {
+          setClock(new Date().toLocaleTimeString("en-US", {
+            hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true
+          }));
+        }, 1000);
+        return () => { clearInterval(poll); clearInterval(tick); };
+      }, []);
+
+      useEffect(() => {
+        endRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, [messages]);
+
+      async function recordVoice() {
+        if (recording || loading) return;
+        setRecording(true);
+        setVoiceHint("Listening via local Faster-Whisper (5s)...");
+        try {
+          const res = await fetch("/api/voice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ duration: 5 })
+          });
+          const data = await res.json();
+          if (data.ok && data.text) {
+            setInput(data.text);
+            setVoiceHint("Transcript ready — review or edit below, then press Send.");
+          } else {
+            setVoiceHint("");
+            setMessages((prev) => [
+              ...prev,
+              { role: "assistant", text: "[Voice unavailable] " + (data.error || "Could not transcribe audio.") }
+            ]);
+          }
+        } catch (err) {
+          setVoiceHint("");
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", text: "[Voice error] " + err.message }
+          ]);
+        } finally {
+          setRecording(false);
+        }
+      }
+
+      async function sendPrompt(text) {
+        const prompt = text.trim();
+        if (!prompt || loading) return;
+        setInput("");
+        setVoiceHint("");
+        setLoading(true);
+        setMessages((prev) => [...prev, { role: "user", text: prompt }]);
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt })
+          });
+          const data = await res.json();
+          syncState(data);
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", text: data.response || data.error || "Done.", trace: data.trace }
+          ]);
+        } catch (err) {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", text: "Error reaching local server: " + err.message }
+          ]);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function postAction(url, body) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        syncState(await res.json());
+      }
+
+      const pendingReminders = reminders.filter((r) => r.status === "pending").length;
+      const pendingTasks = tasks.filter((t) => t.status === "pending").length;
+      const completedTotal =
+        reminders.filter((r) => r.status === "completed").length +
+        tasks.filter((t) => t.status === "completed").length;
+
+      const visibleReminders = reminders.filter((r) => filter === "all" || r.status === filter);
+      const visibleTasks = tasks.filter((t) => filter === "all" || t.status === filter);
+
+      return (
+        <>
+          <header>
+            <div className="brand">
+              <div className="logo">P</div>
+              <div>
+                <h1>Pulse Reminders &amp; Tasks</h1>
+                <small>100% Local AI Assistant</small>
+              </div>
+            </div>
+            <div className="header-meta">
+              {clock && <span className="pill clock">{clock} ({timezone})</span>}
+              <span className="pill">{mode}</span>
+            </div>
+          </header>
+
+          {toasts.length > 0 && (
+            <div className="toast-bar">
+              <span>Reminder Due: #{toasts[0].id} — {toasts[0].title}</span>
+              <button onClick={() => setToasts((prev) => prev.slice(1))}>Dismiss</button>
+            </div>
+          )}
+
+          <div className="layout">
+            <aside className="hub">
+              <div className="hub-top">
+                <div className="stats">
+                  <div className="stat">
+                    <div className="num">{pendingReminders}</div>
+                    <div className="lbl">Upcoming</div>
+                  </div>
+                  <div className="stat">
+                    <div className="num">{pendingTasks}</div>
+                    <div className="lbl">Open Tasks</div>
+                  </div>
+                  <div className="stat">
+                    <div className="num">{completedTotal}</div>
+                    <div className="lbl">Completed</div>
+                  </div>
+                </div>
+
+                <div className="tabs">
+                  <button
+                    className={"tab " + (tab === "reminders" ? "active" : "")}
+                    onClick={() => setTab("reminders")}
+                  >
+                    Reminders ({reminders.length})
+                  </button>
+                  <button
+                    className={"tab " + (tab === "tasks" ? "active" : "")}
+                    onClick={() => setTab("tasks")}
+                  >
+                    Tasks ({tasks.length})
+                  </button>
+                </div>
+
+                <div className="filters">
+                  {["all", "pending", "completed"].map((f) => (
+                    <button
+                      key={f}
+                      className={"filter-btn " + (filter === f ? "active" : "")}
+                      onClick={() => setFilter(f)}
+                    >
+                      {f.charAt(0).toUpperCase() + f.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="hub-list">
+                {tab === "reminders" ? (
+                  visibleReminders.length === 0 ? (
+                    <div className="empty-state">
+                      No reminders here.<br />
+                      Ask the assistant: <em>"Remind me to review the PR at 4 PM"</em>
+                    </div>
+                  ) : (
+                    visibleReminders.map((r) => (
+                      <div key={r.id} className={"item-card " + (r.status === "completed" ? "done" : "")}>
+                        <button
+                          className={"check-btn " + (r.status === "completed" ? "checked" : "")}
+                          title="Mark completed"
+                          disabled={r.status === "completed"}
+                          onClick={() => postAction("/api/reminders/complete", { reminder_id: r.id })}
+                        >
+                          {r.status === "completed" ? "✓" : ""}
+                        </button>
+                        <div className="item-body">
+                          <div className="item-title">{r.title}</div>
+                          <div className="item-meta">
+                            <span className="time-badge">{formatRemindAt(r.remind_at)}</span>
+                            <span>#{r.id}</span>
+                          </div>
+                        </div>
+                        <button
+                          className="del-btn"
+                          title="Delete reminder"
+                          onClick={() => postAction("/api/reminders/delete", { reminder_id: r.id })}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))
+                  )
+                ) : (
+                  visibleTasks.length === 0 ? (
+                    <div className="empty-state">
+                      No tasks here.<br />
+                      Ask the assistant: <em>"Add task Finish project documentation"</em>
+                    </div>
+                  ) : (
+                    visibleTasks.map((t) => (
+                      <div key={t.id} className={"item-card " + (t.status === "completed" ? "done" : "")}>
+                        <button
+                          className={"check-btn " + (t.status === "completed" ? "checked" : "")}
+                          title="Mark completed"
+                          disabled={t.status === "completed"}
+                          onClick={() => postAction("/api/tasks/complete", { task_id: t.id })}
+                        >
+                          {t.status === "completed" ? "✓" : ""}
+                        </button>
+                        <div className="item-body">
+                          <div className="item-title">{t.title}</div>
+                          <div className="item-meta">
+                            <span>#{t.id} &bull; {t.status}</span>
+                          </div>
+                        </div>
+                        <button
+                          className="del-btn"
+                          title="Delete task"
+                          onClick={() => postAction("/api/tasks/delete", { task_id: t.id })}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))
+                  )
+                )}
+              </div>
+            </aside>
+
+            <main className="chat-panel">
+              <div className="messages">
+                {messages.map((m, idx) => (
+                  <div key={idx} className={"msg " + m.role}>
+                    <div>{m.text}</div>
+                    {m.trace && (
+                      <details className="trace">
+                        <summary>Execution Trace</summary>
+                        <pre>{JSON.stringify(m.trace, null, 2)}</pre>
+                      </details>
+                    )}
+                  </div>
+                ))}
+                <div ref={endRef} />
+              </div>
+
+              <div className="quick-prompts">
+                {QUICK_PROMPTS.map((q) => (
+                  <button key={q} className="quick-btn" onClick={() => sendPrompt(q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              {voiceHint && <div className="voice-hint">{voiceHint}</div>}
+
+              <form
+                className="input-bar"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendPrompt(input);
+                }}
+              >
+                <button
+                  type="button"
+                  className={"mic-btn " + (recording ? "recording" : "")}
+                  title="Speak a task or reminder (local Faster-Whisper STT)"
+                  onClick={recordVoice}
+                  disabled={loading || recording}
+                >
+                  {recording ? "⏺" : "🎤"}
+                </button>
+                <input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask anything or click 🎤 to speak..."
+                  disabled={loading}
+                />
+                <button type="submit" disabled={loading || !input.trim()}>
+                  {loading ? "Thinking..." : "Send"}
+                </button>
+              </form>
+            </main>
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+requests>=2.31.0
+tzdata>=2024.1
+pytest>=8.0.0
+
+# Optional local voice (Faster-Whisper + microphone capture)
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
+scipy>=1.11.0
+
+# Optional local RAG embeddings (Sentence Transformers + FAISS)
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0
